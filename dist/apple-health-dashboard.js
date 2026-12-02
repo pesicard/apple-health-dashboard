@@ -1,4 +1,4 @@
-/* Apple Health Dashboard v1.2.0 — https://github.com/pesicard/apple-health-dashboard — MIT License */
+/* Apple Health Dashboard v1.3.0 — https://github.com/pesicard/apple-health-dashboard — MIT License */
 const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 (() => {
   if (window.__hd && window.__hd.v >= 1) return;
@@ -18,13 +18,16 @@ const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n
     spo2:   { id: P + 'blood_oxygen', name: 'Blood oxygen', emoji: '🫧', agg: 'mean', band: true, unit: '%', dec: 0, tgt: [95, 100], good: 'up', col: '#5DB8E8', per: 'day', what: 'blood oxygen' },
     resp:   { id: P + 'respiratory_rate', name: 'Breathing', emoji: '🌬️', agg: 'mean', band: true, unit: '/min', dec: 1, tgt: [12, 20], good: 'flat', col: '#5DCAA5', per: 'day', what: 'breaths a minute' },
     vo2:    { id: P + 'vo2_max', name: 'VO₂ max', emoji: '🏃‍♀️', agg: 'mean', unit: '', dec: 1, tgt: null, good: 'up', col: '#B37BF2', per: 'day', what: 'cardio fitness' },
+    bps:    { id: P + 'blood_pressure_systolic', name: 'Systolic BP', emoji: '🩺', agg: 'mean', band: true, unit: 'mmHg', dec: 0, tgt: [90, 119], good: 'down', col: '#E8457A', per: 'day', what: 'systolic blood pressure (top number)' },
+    bpd:    { id: P + 'blood_pressure_diastolic', name: 'Diastolic BP', emoji: '🫀', agg: 'mean', band: true, unit: 'mmHg', dec: 0, tgt: [60, 79], good: 'down', col: '#B37BF2', per: 'day', what: 'diastolic blood pressure (bottom number)' },
     btemp:  { id: '', name: 'Bedroom temperature', emoji: '🛏️', agg: 'mean', band: true, unit: '°F', dec: 0, tgt: [65, 68], good: 'flat', col: '#F6C46A', per: 'day', what: 'bedroom temperature' },
     co2:    { id: '', name: 'Indoor CO₂', emoji: '🫧', agg: 'max', unit: 'ppm', dec: 0, tgt: [400, 1000], good: 'down', col: '#9AD0F5', per: 'day', what: 'peak CO₂' }
   };
-  const ORDER = ['sleep', 'deep', 'steps', 'dist', 'active', 'vo2', 'rhr', 'hr', 'whr', 'hrv', 'spo2', 'resp', 'btemp', 'co2'];
+  const ORDER = ['sleep', 'deep', 'steps', 'dist', 'active', 'vo2', 'rhr', 'hr', 'whr', 'hrv', 'spo2', 'resp', 'bps', 'bpd', 'btemp', 'co2'];
   const RANGES = [[7, '7D'], [30, '30D'], [90, '90D'], [365, '1Y']];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  const pv = s => { if (!s) return null; let v = parseFloat(s.state); if (!isFinite(v)) return null; const a = s.attributes || {}; if (a.device_class === 'pressure') { const u = a.unit_of_measurement; if (u === 'inHg') v *= 25.4; else if (u === 'kPa') v *= 7.50062; else if (u === 'hPa' || u === 'mbar') v *= 0.750062; else if (u === 'psi') v *= 51.7149; } return v; };
   function fmt(m, v) {
     if (v == null || !isFinite(v)) return '—';
     if (m.fmt) return m.fmt(v);
@@ -199,6 +202,8 @@ const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n
     dist: { what: 'How many miles you walked or ran today.', good: 'No set target. Watch the trend: more days moving is the goal.', help: 'adding a short walk to your routine', hurt: 'mostly-sitting days' },
     vo2: { what: 'VO₂ max: an estimate of how much oxygen your body can use during exercise. It is the best single measure of cardio fitness.', good: 'Higher is better. The Health app shows how yours compares for your age; climbing over months means you are getting fitter.', help: 'brisk walks where you breathe harder, hills, short faster intervals', hurt: 'long inactive stretches' },
     whr: { what: 'Your average heart rate while walking.', good: 'Lower over time at the same pace means you are getting fitter.', help: 'regular walking', hurt: 'heat, stress, illness, poor sleep' },
+    bps: { what: 'The top number of your blood pressure: the pressure in your arteries each time your heart beats.', good: 'Under 120 is normal. 120 to 129 is elevated, 130 to 139 is stage 1 high, 140 or more is stage 2 high (American Heart Association). If your doctor gave you a different target, go by that.', help: 'regular walking, less salt, less alcohol, good sleep. For steady readings, measure at the same time each day after sitting quietly for 5 minutes', hurt: 'stress, salt, caffeine or exercise just before a reading, a cuff that is the wrong size. A top number over 180 is a reason to call your doctor right away.' },
+    bpd: { what: 'The bottom number of your blood pressure: the pressure in your arteries while your heart rests between beats.', good: 'Under 80 is normal. 80 to 89 is stage 1 high, 90 or more is stage 2 high (American Heart Association). If your doctor gave you a different target, go by that.', help: 'regular walking, less salt, less alcohol, good sleep. For steady readings, measure at the same time each day after sitting quietly for 5 minutes', hurt: 'stress, salt, caffeine just before a reading, a cuff that is the wrong size. A bottom number over 120 is a reason to call your doctor right away.' },
     btemp: { what: 'The temperature in your bedroom.', good: '65–68°F is the best range for sleep.', help: 'lowering the thermostat at night, a fan, lighter bedding', hurt: 'a warm room makes sleep lighter and more restless' },
     co2: { what: 'Carbon dioxide in the air indoors. It builds up from breathing in a closed room.', good: 'Under 1,000 ppm is good. Above about 1,500 ppm, rooms feel stuffy and can cause headaches, drowsiness and poorer sleep.', help: 'cracking a window, running the HVAC fan, leaving the door open', hurt: 'a closed-up room, more people or pets in it' }
   };
@@ -218,7 +223,7 @@ const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n
     s += '<text x="20" y="' + (p >= 1 ? 24.5 : 23.5) + '" text-anchor="middle" style="font:700 ' + (p >= 1 ? 13 : 9.5) + 'px Roboto,system-ui,sans-serif;fill:' + (p >= 1 ? '#23A07A' : 'var(--primary-text-color)') + '">' + (p >= 1 ? '✓' : Math.round(p * 100) + '%') + '</text></svg>';
     return s;
   };
-  window.__hdRingFor = (k, raw) => { const m = M[k]; if (!m || !m.tgt || raw == null || !isFinite(raw)) return 'r-na'; const v = raw * (m.scale || 1); return ((m.tgt[0] == null || v >= m.tgt[0]) && (m.tgt[1] == null || v <= m.tgt[1])) ? 'r-ok' : 'r-bad'; };
+  window.__hdRingFor = (k, raw) => { const m = M[k]; if (!m || !m.tgt || raw == null || !isFinite(raw)) return 'r-na'; const v = raw * (m.scale || 1); if (k === 'bps' && v >= 120 && v < 130) return 'r-na'; return ((m.tgt[0] == null || v >= m.tgt[0]) && (m.tgt[1] == null || v <= m.tgt[1])) ? 'r-ok' : 'r-bad'; };
   class HD {
     constructor() { this.v = 1; this.range = 30; try { this.range = +localStorage.getItem('hd_range') || 30; } catch (e) {} }
     has(k) { return !!M[k]; }
@@ -240,7 +245,7 @@ const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n
       const end = new Date(); end.setHours(24, 0, 0, 0);
       const start = new Date(end.getTime() - days * 2 * 864e5);
       try {
-        const res = await h.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: [m.id], period: days > 120 ? 'week' : 'day', types: ['mean', 'min', 'max', 'change'] });
+        const res = await h.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: [m.id], period: days > 120 ? 'week' : 'day', types: ['mean', 'min', 'max', 'change'], units: { pressure: 'mmHg' } });
         if (tok !== this.tok) return;
         const sc = m.scale || 1;
         let rows = (res[m.id] || []).map(r => {
@@ -267,12 +272,12 @@ const __ahdNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n
       const R = this.inl && this.inl.isConnected ? this.inl.shadowRoot : this.root;
       if (!R) return;
       const steam = !!(H && H.states['input_boolean.steampunk_style'] && H.states['input_boolean.steampunk_style'].state === 'on');
-      const liveOf = k => { const s = H && H.states[M[k].id]; return s && isFinite(parseFloat(s.state)) ? parseFloat(s.state) * (M[k].scale || 1) : null; };
+      const liveOf = k => { const s = H && H.states[M[k].id]; const pvv = pv(s); return pvv != null ? pvv * (M[k].scale || 1) : null; };
       const live = liveOf(this.k);
       const W = this.inl && this.inl.isConnected ? Math.max(320, Math.round(this.inl.getBoundingClientRect().width - (this.flat ? 8 : 40))) : 960;
       const keys = ORDER.filter(k => (!this.group || this.group.includes(k)) && H && M[k].id && H.states[M[k].id]);
       const tv = k => { const v = liveOf(k), mm = Object.assign({ k }, M[k]); if (v == null) return '—'; if (mm.fmt) return esc(mm.fmt(v)); return esc(fmt(mm, v)) + (mm.unit ? '<small>' + esc(mm.unit) + '</small>' : ''); };
-      const tiles = '<div class="tiles">' + keys.map(k => '<div class="tile ' + window.__hdRingFor(k, H && H.states[M[k].id] ? parseFloat(H.states[M[k].id].state) : null) + (k === this.k ? ' on' : '') + '" data-j="' + k + '" title="' + esc(INFO[k] ? INFO[k].what : '') + '" style="--c:' + M[k].col + '"><div class="ti">' + M[k].emoji + '</div>' + window.__hdDial(k, H && H.states[M[k].id] ? parseFloat(H.states[M[k].id].state) : null) + '<div class="tv">' + tv(k) + '</div><div class="tl">' + esc(M[k].name) + '</div></div>').join('') + '</div><div class="rl"><span><i class="ok"></i>in range</span><span><i class="bad"></i>out of range</span><span><i class="na"></i>no target</span></div>';
+      const tiles = '<div class="tiles">' + keys.map(k => '<div class="tile ' + window.__hdRingFor(k, H && H.states[M[k].id] ? pv(H.states[M[k].id]) : null) + (k === this.k ? ' on' : '') + '" data-j="' + k + '" title="' + esc(INFO[k] ? INFO[k].what : '') + '" style="--c:' + M[k].col + '"><div class="ti">' + M[k].emoji + '</div>' + window.__hdDial(k, H && H.states[M[k].id] ? pv(H.states[M[k].id]) : null) + '<div class="tv">' + tv(k) + '</div><div class="tl">' + esc(M[k].name) + '</div></div>').join('') + '</div><div class="rl"><span><i class="ok"></i>in range</span><span><i class="bad"></i>out of range</span><span><i class="na"></i>no target</span></div>';
       let status = '';
       if (m.tgt && live != null) {
         const t = m.tgt;
@@ -529,6 +534,7 @@ window.customCards.push({ type: 'health-insights-card', name: 'Health insights c
 const __RBCSS='.rb{margin-top:8px}.rbt{position:relative;height:10px;border-radius:5px;background:rgba(150,150,150,.16)}.rbt i{position:absolute;display:block}.rbt .tg{top:-2px;bottom:-2px;border:1px dashed rgba(93,202,165,.85);border-radius:6px;background:rgba(93,202,165,.10)}.rbt .nm{top:1px;bottom:1px;border-radius:4px;background:rgba(183,156,255,.5)}.rbt .rg{top:4px;height:2px;border-radius:2px;background:var(--c,#FF5C9A)}.rbt .dt{top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c,#FF5C9A)}.rbl{display:flex;justify-content:space-between;gap:4px;font-size:10.5px;font-weight:600;color:var(--secondary-text-color);margin-top:3px;white-space:nowrap}.rbn{font-size:10px;color:var(--secondary-text-color);margin-top:2px;line-height:1.3}.rleg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--secondary-text-color);margin:-2px 0 10px}.rleg i{display:inline-block;vertical-align:middle;margin-right:5px}.sprng{display:flex;justify-content:space-between;font-size:10.5px;font-weight:600;color:var(--secondary-text-color);margin-top:2px}';
 function __RB(o){return '';const f=o.fmt||(v=>String(Math.round(v*10)/10));const vals=[o.cur,o.lo,o.hi,o.nlo,o.nhi,o.tlo,o.thi].filter(v=>v!=null&&isFinite(v));if(!vals.length)return '';let a=Math.min(...vals),b=Math.max(...vals);if(b-a<1e-9){a-=1;b+=1}const pd=(b-a)*.08;a-=pd;b+=pd;const P=v=>((v-a)/(b-a)*100).toFixed(1)+'%';let x='<div class="rbt">';if(o.tlo!=null||o.thi!=null){const l=o.tlo!=null?o.tlo:a,r=o.thi!=null?o.thi:b;x+='<i class="tg" style="left:'+P(l)+';right:calc(100% - '+P(r)+')"></i>'}if(o.nlo!=null&&o.nhi!=null)x+='<i class="nm" style="left:'+P(o.nlo)+';width:calc('+P(o.nhi)+' - '+P(o.nlo)+')"></i>';if(o.lo!=null&&o.hi!=null)x+='<i class="rg" style="left:'+P(o.lo)+';width:max(2px,calc('+P(o.hi)+' - '+P(o.lo)+'))"></i>';if(o.cur!=null)x+='<i class="dt" style="left:'+P(o.cur)+'"></i>';x+='</div><div class="rbl"><span>↓ '+(o.lo!=null?f(o.lo):'—')+'</span><span>↑ '+(o.hi!=null?f(o.hi):'—')+'</span></div>'+(o.note?'<div class="rbn">'+o.note+'</div>':'');return '<div class="rb" title="'+String(o.title||'').replace(/"/g,'')+'">'+x+'</div>'}
 function __LEG(lohi,dot,norm){return '';return '<div class="rleg"><span><i style="width:16px;height:2px;background:#FF5C9A"></i>'+lohi+'</span>'+(norm?'<span><i style="width:16px;height:8px;border-radius:3px;background:rgba(183,156,255,.5)"></i>'+norm+'</span>':'')+'<span><i style="width:16px;height:8px;border-radius:3px;border:1px dashed rgba(93,202,165,.85)"></i>target</span><span><i style="width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #FF5C9A"></i>'+dot+'</span></div>'}
+function __BPCAT(s, d) { if (s == null) return null; d = d == null ? 0 : d; if (s >= 180 || d >= 120) return ['Very high: call your doctor', 'r-bad', '#E0457F']; if (s >= 140 || d >= 90) return ['Stage 2 high', 'r-bad', '#E0457F']; if (s >= 130 || d >= 80) return ['Stage 1 high', 'r-bad', '#E0457F']; if (s >= 120) return ['Elevated', 'r-na', '#D08A10']; return ['Normal', 'r-ok', '#23A07A']; }
 class HealthGlowCard extends HTMLElement {
   setConfig(c) {
     const p = (c && c.prefix) || 'sensor.my_iphone_';
@@ -538,7 +544,7 @@ class HealthGlowCard extends HTMLElement {
         steps: p + 'health_steps', distance: p + 'walking_running_distance', active: p + 'active_energy', resting: p + 'resting_energy',
         exercise: p + 'exercise_time', flights: p + 'flights_climbed', vo2: p + 'vo2_max',
         hr: p + 'heart_rate', rhr: p + 'resting_heart_rate', whr: p + 'walking_heart_rate_average', hrv: p + 'heart_rate_variability',
-        spo2: p + 'blood_oxygen', resp: p + 'respiratory_rate',
+        spo2: p + 'blood_oxygen', resp: p + 'respiratory_rate', bps: p + 'blood_pressure_systolic', bpd: p + 'blood_pressure_diastolic',
         sleep: p + 'sleep_duration', awake: p + 'awake', core: p + 'core_sleep', deep: p + 'deep_sleep', rem: p + 'rem_sleep'
       }
     }, c || {});
@@ -556,7 +562,7 @@ class HealthGlowCard extends HTMLElement {
   }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 'full' }; }
-  _v(k) { const s = this._h && this._h.states[this._c.e[k]]; const n = s ? parseFloat(s.state) : NaN; return isNaN(n) ? null : n; }
+  _v(k) { const s = this._h && this._h.states[this._c.e[k]]; let n = s ? parseFloat(s.state) : NaN; const a = (s && s.attributes) || {}; if (a.device_class === 'pressure') { const u = a.unit_of_measurement; n = u === 'inHg' ? n * 25.4 : u === 'kPa' ? n * 7.50062 : (u === 'hPa' || u === 'mbar') ? n * 0.750062 : u === 'psi' ? n * 51.7149 : n; } return isNaN(n) ? null : n; }
   async _loadHist() {
     this._busy = true;
     const c = this._c, e = c.e;
@@ -668,9 +674,9 @@ class HealthGlowCard extends HTMLElement {
       '<div class="card" data-k="vo2" style="cursor:pointer"><h2><span>🦋</span>Fitness</h2><div class="big">' + (v('vo2') == null ? '—' : v('vo2')) + '<small style="font-size:14px;-webkit-text-fill-color:var(--secondary-text-color)"> VO₂ max</small></div><div class="goal">mL/kg·min · cardio fitness</div>' +
       '<div class="trend"><div class="lab"><span>VO₂ max trend</span><span></span></div>' + HealthGlowCard.spark(H.vo2, 300, 46, '#9C7BF2') + '</div>' +
       '<div class="trend"><div class="lab"><span>HRV · ' + c.days + ' days</span><span>' + (v('hrv') == null ? '' : Math.round(v('hrv')) + ' ms') + '</span></div>' + HealthGlowCard.spark(H.hrv, 300, 46, '#E46FD8') + '</div></div>' +
-      '<div id="insslot"></div><div class="card heartc"' + (['hr', 'rhr', 'whr', 'hrv', 'spo2', 'resp'].some(k => v(k) != null) ? '' : ' style="display:none"') + '><h2><span class="beat">❤️</span>Heart & breathing</h2>' + __LEG('today low–high', 'now', 'your normal (30 days)') + '<div class="hz"><div class="tiles">' +
+      '<div id="insslot"></div><div class="card heartc"' + (['hr', 'rhr', 'whr', 'hrv', 'spo2', 'resp', 'bps'].some(k => v(k) != null) ? '' : ' style="display:none"') + '><h2><span class="beat">❤️</span>Heart & breathing</h2>' + __LEG('today low–high', 'now', 'your normal (30 days)') + '<div class="hz"><div class="tiles">' +
       tile('hr', '<span class="beat">💓</span>', 'Heart rate', 'bpm', '#FF5C9A') + tile('rhr', '🌸', 'Resting', 'bpm', '#E46FD8') + tile('whr', '🚶‍♀️', 'Walking avg', 'bpm', '#FF8DB8') +
-      tile('hrv', '🎀', 'HRV', 'ms', '#9C7BF2') + tile('spo2', '🫧', 'Blood oxygen', '%', '#B79CFF') + tile('resp', '🌬️', 'Breathing', '/min', '#F5A8EE') + '</div>' +
+      tile('hrv', '🎀', 'HRV', 'ms', '#9C7BF2') + tile('spo2', '🫧', 'Blood oxygen', '%', '#B79CFF') + tile('resp', '🌬️', 'Breathing', '/min', '#F5A8EE') + (v('bps') == null ? '' : (() => { const cat = __BPCAT(v('bps'), v('bpd')); return '<div class="tile ' + cat[1] + '" data-k="bps" title="' + String((window.__hdInfo && window.__hdInfo.bps && window.__hdInfo.bps.what) || '').replace(/"/g, '') + '" style="--c:#E8457A"><div class="ti">🩺</div><div class="tv">' + Math.round(v('bps')) + (v('bpd') != null ? '/' + Math.round(v('bpd')) : '') + '<small>mmHg</small></div><div class="tl">Blood pressure</div><div style="margin-top:4px;font-size:12px;font-weight:700;color:' + cat[2] + '">' + cat[0] + '</div></div>'; })()) + '</div>' +
       '</div></div>' +
       '</div>';
     { const ph = this.shadowRoot.getElementById('hbslot'); if (ph) { if (customElements.get('health-detail-card')) { if (!this._hb) { this._hb = document.createElement('health-detail-card'); this._hb.setConfig({ metric: 'rhr', metrics: ['rhr', 'hr', 'whr', 'hrv', 'spo2', 'resp'], flat: true, height: 280 }); } ph.replaceWith(this._hb); this._hb.hass = this._h; } else if (!this._hbw) { this._hbw = 1; customElements.whenDefined('health-detail-card').then(() => { this._sig = null; this._t = 0; if (this._h) this.hass = this._h; }); } } }
@@ -686,8 +692,93 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: 'health-glow-card', name: 'Health glow card', description: 'Pretty pink Apple Health summary' });
 if (typeof module !== 'undefined') module.exports = HealthGlowCard;
 
+class BedWakeCard extends HTMLElement {
+  setConfig(c) {
+    this._c = Object.assign({ presence: '', prefix: 'sensor.my_iphone_', days: 14, goal: 7, title: '' }, c || {});
+    this._t = 0;
+    if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    this._render();
+  }
+  set hass(h) { this._h = h; if (!this._busy && Date.now() - this._t > 900000) { this._t = Date.now(); this._load(); } }
+  getCardSize() { return 6; }
+  static nights(pres, stages, now) {
+    // pres: [[ms,'on'|'off']]; stages: {deep:[[ms,val]],core:..,rem:..}
+    const iv = []; let cur = null;
+    for (const [t, s] of pres) { if (s === 'on') { if (cur == null) cur = t; } else if (s === 'off' && cur != null) { iv.push([cur, t]); cur = null; } }
+    if (cur != null) iv.push([cur, now]);
+    const m = [];
+    for (const i of iv) { if (m.length && i[0] - m[m.length - 1][1] < 20 * 60000) m[m.length - 1][1] = i[1]; else m.push(i.slice()); }
+    const at = (arr, t) => { let v = null; for (const [ts, val] of arr) { if (ts <= t) v = val; else break; } return v; };
+    const changed = (a, b) => ['deep', 'core', 'rem'].some(k => (stages[k] || []).some(([ts]) => ts > a && ts <= b));
+    const out = [];
+    for (const b of m) {
+      if (b[1] - b[0] < 3 * 3600e3) continue;
+      const end = new Date(b[1]); const hr = end.getHours();
+      if (hr >= 11 && b[1] !== now) continue; // not an overnight block
+      if (b[1] === now) continue; // still in the room
+      const until = Math.min(b[1] + 8 * 3600e3, now);
+      let asleep = null;
+      if (changed(b[0], until)) { const d = at(stages.deep || [], until), c = at(stages.core || [], until), r = at(stages.rem || [], until); if (d != null && c != null && r != null) asleep = d + c + r; }
+      out.push({ in: b[0], out: b[1], room: (b[1] - b[0]) / 60000, asleep });
+    }
+    return out;
+  }
+  async _load() {
+    this._busy = true;
+    try {
+      const c = this._c, h = this._h, P = c.prefix;
+      if (!c.presence || !h.states[c.presence]) throw new Error('set presence_sensor to a presence or occupancy sensor in your bedroom');
+      const ids = [c.presence, P + 'deep_sleep', P + 'core_sleep', P + 'rem_sleep'];
+      const res = await h.callWS({ type: 'history/history_during_period', start_time: new Date(Date.now() - c.days * 864e5).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+      const rows = id => (res[id] || []).map(x => [((x.lu != null ? x.lu : x.lc) || 0) * 1000, x.s]);
+      const num = id => rows(id).map(([t, s]) => [t, parseFloat(s)]).filter(x => isFinite(x[1])).filter((x, i, arr) => i === 0 || x[1] !== arr[i - 1][1]);
+      this._d = BedWakeCard.nights(rows(ids[0]).filter(x => x[1] === 'on' || x[1] === 'off'), { deep: num(ids[1]), core: num(ids[2]), rem: num(ids[3]) }, Date.now());
+      this._err = null;
+    } catch (e) { this._err = String((e && e.message) || e); }
+    this._busy = false; this._render();
+  }
+  _render() {
+    if (!this.shadowRoot) return;
+    const c = this._c, d = this._d;
+    const hm = m => Math.floor(m / 60) + 'h ' + String(Math.round(m % 60)).padStart(2, '0') + 'm';
+    const tm = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const dy = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' });
+    let body = '';
+    if (this._err) body = '<div class="m">Bed and wake needs one thing: ' + String(this._err).replace(/[<>&]/g, '') + '.</div>';
+    else if (!d) body = '<div class="m">Loading…</div>';
+    else if (!d.length) body = '<div class="m">No nights recorded yet.</div>';
+    else {
+      const max = Math.max(600, ...d.map(n => n.room));
+      const rec = d.filter(n => n.asleep != null);
+      const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+      if (rec.length) {
+        const eff = Math.round(avg(rec.map(n => n.asleep)) / avg(rec.map(n => n.room)) * 100);
+        const ins = d.map(n => { const x = new Date(n.in); return ((x.getHours() + 12) % 24) * 60 + x.getMinutes(); });
+        const spread = Math.max(...ins) - Math.min(...ins);
+        body += '<div class="sum"><div><b>' + hm(avg(rec.map(n => n.asleep))) + '</b><span>avg asleep</span></div><div><b>' + hm(avg(d.map(n => n.room))) + '</b><span>avg in room</span></div><div><b>' + eff + '%</b><span>of room time asleep</span></div><div><b>' + hm(spread) + '</b><span>bedtime spread</span></div></div>';
+      }
+      body += '<div class="lg"><span><i class="a"></i>asleep</span><span><i class="r"></i>in room, not asleep</span><span><i class="g"></i>' + c.goal + 'h goal</span></div>';
+      d.slice().reverse().forEach(n => {
+        const w = n.room / max * 100, a = n.asleep != null ? Math.min(n.asleep, n.room) / max * 100 : 0;
+        body += '<div class="row"><div class="dt">' + dy(n.out) + '</div><div class="bar"><i class="r" style="width:' + w.toFixed(1) + '%"></i><i class="a" style="width:' + a.toFixed(1) + '%"></i><i class="g" style="left:' + (c.goal * 60 / max * 100).toFixed(1) + '%"></i></div><div class="tx"><b>' + (n.asleep != null ? hm(n.asleep) : 'not recorded') + '</b><span>' + tm(n.in) + ' → ' + tm(n.out) + ' · ' + hm(n.room) + ' in room</span></div></div>';
+      });
+      body += '<div class="m">Room times come from your presence sensor. History goes back as far as your recorder keeps (10 days by default).</div>';
+    }
+    this.shadowRoot.innerHTML = '<style>:host{display:block}ha-card{padding:14px 16px;color:var(--primary-text-color)}' +
+      '.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px}.sum div{border-radius:14px;padding:9px 11px;background:rgba(156,123,242,.10)}.sum b{display:block;font-size:18px}.sum span{font-size:11.5px;color:var(--secondary-text-color)}' +
+      '.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--secondary-text-color);margin:4px 0 8px}.lg i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:5px;vertical-align:middle}' +
+      'i.a{background:linear-gradient(90deg,#9C7BF2,#E46FD8)}i.r{background:rgba(255,141,184,.30)}.lg i.g{width:2px;height:12px;background:#23A07A}' +
+      '.row{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(150px,auto);gap:10px;align-items:center;padding:5px 0}.dt{font-size:12.5px;font-weight:600}' +
+      '.bar{position:relative;height:16px;border-radius:8px;background:rgba(127,127,127,.10);overflow:hidden}.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:8px}.bar i.g{width:2px;border-radius:0;background:#23A07A}' +
+      '.tx{font-size:12px;text-align:right}.tx b{display:block;font-size:13.5px}.tx span{color:var(--secondary-text-color)}' +
+      '.m{font-size:12px;color:var(--secondary-text-color);padding:6px 0 0}@media(max-width:600px){.row{grid-template-columns:64px minmax(0,1fr)}.tx{grid-column:1/-1;text-align:left}}.hd{font-size:15px;font-weight:600;margin-bottom:10px}</style><ha-card>' + (c.title ? '<div class="hd">' + c.title + ' <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(156,123,242,.18);vertical-align:1px">beta</span></div>' : '') + body + '</ha-card>';
+  }
+}
+if (!customElements.get('bed-wake-card')) customElements.define('bed-wake-card', BedWakeCard);
+if (typeof module !== 'undefined') module.exports.BedWakeCard = BedWakeCard;
+
 (() => {
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   class AppleHealthDashboard extends HTMLElement {
     setConfig(c) {
       if (!c || !c.phone) throw new Error('Set "phone" to your iPhone\'s name in Home Assistant. Example: phone: my_iphone (for sensors like sensor.my_iphone_heart_rate).');
@@ -711,14 +802,19 @@ if (typeof module !== 'undefined') module.exports = HealthGlowCard;
         insights: { hrv: c.prefix + 'heart_rate_variability', rhr: c.prefix + 'resting_heart_rate', sleep: c.prefix + 'sleep_duration', sleep_goal: c.sleep_goal,
           bedroom_temp: c.bedroom_temperature || null, co2: c.bedroom_co2 || null, sync_prefix: c.prefix, ideal_low: celsius ? 18 : 65, ideal_high: celsius ? 20 : 68 }
       });
+      this._bw = null;
+      if (c.bed_wake === true || c.bed_wake === 'true' || c.bed_wake === 'on') {
+        this._bw = document.createElement('bed-wake-card');
+        this._bw.setConfig({ presence: c.presence_sensor || '', prefix: c.prefix, goal: Math.round(c.sleep_goal / 6) / 10, title: '🛏️ Bed and wake' });
+      }
       this._detail = document.createElement('health-detail-card');
       this._detail.setConfig({ metric: 'sleep' });
-      this._wrap.append(this._glow, this._detail);
+      this._wrap.append(this._glow, ...(this._bw ? [this._bw] : []), this._detail);
       this._ready = true;
     }
     set hass(h) {
       if (!this._ready) this._build(h);
-      this._glow.hass = h; this._detail.hass = h;
+      this._glow.hass = h; if (this._bw) this._bw.hass = h; this._detail.hass = h;
     }
     getCardSize() { return 30; }
     getGridOptions() { return { columns: 'full' }; }
